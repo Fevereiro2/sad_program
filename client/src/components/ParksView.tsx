@@ -4,6 +4,8 @@ import type { Park } from '../../../shared/types';
 import { api } from '../api';
 import { download, fmtNum } from '../format';
 import ParkForm from './ParkForm';
+import ParkMap from './ParkMap';
+import Papa from 'papaparse';
 
 interface Props {
   parks: Park[];
@@ -11,26 +13,21 @@ interface Props {
   onNext: () => void;
 }
 
-/** CSV com cabeçalho: name;city;region;description;website;zona;rececionista;... */
 function parseCsv(text: string): unknown[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
-  const sep = lines[0].includes(';') ? ';' : ',';
-  const header = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, ''));
-  return lines.slice(1).map((line) => {
-    const cells = line.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
-    const row: Record<string, string> = Object.fromEntries(header.map((h, i) => [h, cells[i] ?? '']));
+  const result = Papa.parse<Record<string, string>>(text, {
+    header: true, skipEmptyLines: 'greedy', transformHeader: (h) => h.trim(),
+    delimitersToGuess: [';', ','],
+  });
+  if (result.errors.length) throw new Error('CSV inválido. Verifique o cabeçalho e os separadores.');
+  return result.data.map((row) => {
     const values = Object.fromEntries(CRITERIA.map((c) => [c.id, Number(String(row[c.id] ?? '').replace(',', '.'))]));
-    return { id: row.id || undefined, name: row.name, city: row.city, region: row.region, description: row.description, website: row.website, values };
+    return { ...row, values };
   });
 }
 
 function toCsv(parks: Park[]): string {
-  const cols = ['id', 'name', 'city', 'region', ...CRITERIA.map((c) => c.id)];
-  const rows = parks.map((p) =>
-    [p.id, p.name, p.city, p.region, ...CRITERIA.map((c) => String(p.values[c.id]))].map((v) => `"${v.replace(/"/g, '""')}"`).join(';'),
-  );
-  return [cols.join(';'), ...rows].join('\n');
+  const fields = ['id', 'name', 'city', 'region', 'address', 'latitude', 'longitude', 'description', 'website', ...CRITERIA.map((c) => c.id)];
+  return Papa.unparse(parks.map((p) => ({ ...p, ...p.values })), { columns: fields, delimiter: ';' });
 }
 
 export default function ParksView({ parks, onChange, onNext }: Props) {
@@ -38,12 +35,15 @@ export default function ParksView({ parks, onChange, onNext }: Props) {
   const [editing, setEditing] = useState<Park | 'new' | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const table = useRef<HTMLDivElement>(null);
+  const [selection, select] = useState<{ id: string; center: boolean }>();
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
     if (!q) return parks;
     return parks.filter((p) => [p.name, p.city, p.region].some((s) => s.toLowerCase().includes(q)));
   }, [parks, query]);
+  const selected = filtered.find((p) => p.id === selection?.id);
 
   const run = async (fn: () => Promise<string | void>) => {
     try {
@@ -83,7 +83,7 @@ export default function ParksView({ parks, onChange, onNext }: Props) {
           className="search"
           placeholder="Pesquisar por nome, cidade ou região…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); select(undefined); }}
         />
         <div className="toolbar-actions">
           <button className="btn primary" onClick={() => setEditing('new')}>
@@ -99,7 +99,8 @@ export default function ParksView({ parks, onChange, onNext }: Props) {
             hidden
             onChange={(e) => e.target.files?.[0] && void onImport(e.target.files[0])}
           />
-          <button className="btn" onClick={() => download('d4sp-parques.json', JSON.stringify(parks, null, 2), 'application/json')}>
+          <button className="btn" onClick={() => download('d4sp-parques.json',
+            JSON.stringify(parks, (key, value) => key === 'geocoding' ? undefined : value, 2), 'application/json')}>
             Exportar JSON
           </button>
           <button className="btn" onClick={() => download('d4sp-parques.csv', toCsv(parks), 'text/csv')}>
@@ -130,63 +131,74 @@ export default function ParksView({ parks, onChange, onNext }: Props) {
         Os valores incluídos por defeito são <strong>ilustrativos</strong>: substitua-os pelos dados recolhidos pela equipa.
       </p>
 
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Parque</th>
-              {CRITERIA.map((c) => (
-                <th key={c.id} title={c.description}>
-                  {c.name}
-                  <span className="unit">{c.unit}</span>
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <strong>{p.name}</strong>
-                  <span className="sub">
-                    {p.city}
-                    {p.region ? ` · ${p.region}` : ''}
-                  </span>
-                </td>
-                {CRITERIA.map((c) => (
-                  <td key={c.id} className="num">
-                    {fmtNum(p.values[c.id])}
-                  </td>
-                ))}
-                <td className="row-actions">
-                  <button className="btn small" onClick={() => setEditing(p)}>
-                    Editar
-                  </button>
-                  <button
-                    className="btn small ghost"
-                    onClick={() =>
-                      confirm(`Remover "${p.name}"?`) &&
-                      void run(async () => {
-                        await api.deletePark(p.id);
-                        return `"${p.name}" removido.`;
-                      })
-                    }
-                  >
-                    Remover
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
+      <div className="park-browser">
+        <ParkMap parks={filtered} selected={selected} focus={selection?.center ? selection : undefined}
+          searching={!!query.trim()} onReset={() => select(undefined)}
+          onSelect={(id) => {
+            select({ id, center: false });
+            const wrap = table.current;
+            const row = wrap?.querySelectorAll<HTMLTableRowElement>('tbody tr')[filtered.findIndex((p) => p.id === id)];
+            if (wrap && row) wrap.scrollTo({ left: 0, top: row.offsetTop - wrap.clientHeight / 2 });
+          }} />
+        <div className="table-wrap" ref={table}>
+          <table className="data">
+            <thead>
               <tr>
-                <td colSpan={CRITERIA.length + 2} className="empty">
-                  Nenhum parque encontrado.
-                </td>
+                <th>Parque</th>
+                {CRITERIA.map((c) => (
+                  <th key={c.id} title={c.description}>
+                    {c.name}
+                    <span className="unit">{c.unit}</span>
+                  </th>
+                ))}
+                <th />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.map((p) => (
+                <tr key={p.id} aria-selected={selected?.id === p.id}
+                  onClick={() => select({ id: p.id, center: true })}>
+                  <td>
+                    <button className="park-name">{p.name}</button>
+                    <span className="sub">
+                      {p.city}
+                      {p.region ? ` · ${p.region}` : ''}
+                    </span>
+                  </td>
+                  {CRITERIA.map((c) => (
+                    <td key={c.id} className="num">
+                      {fmtNum(p.values[c.id])}
+                    </td>
+                  ))}
+                  <td className="row-actions" onClick={(event) => event.stopPropagation()}>
+                    <button className="btn small" onClick={() => setEditing(p)}>
+                      Editar
+                    </button>
+                    <button
+                      className="btn small ghost"
+                      onClick={() =>
+                        confirm(`Remover "${p.name}"?`) &&
+                        void run(async () => {
+                          await api.deletePark(p.id);
+                          return `"${p.name}" removido.`;
+                        })
+                      }
+                    >
+                      Remover
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={CRITERIA.length + 2} className="empty">
+                    Nenhum parque encontrado.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="next">

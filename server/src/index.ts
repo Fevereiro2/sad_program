@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { CRITERIA } from '../../shared/criteria';
 import { consistency, evaluate, normalizeMatrix, priorityVector } from '../../shared/ahp';
 import type { EvaluateRequest } from '../../shared/types';
-import { store, ValidationError } from './store';
+import { locations, store, ValidationError } from './store';
 
 const app = express();
 app.use(cors());
@@ -23,7 +23,7 @@ app.get('/api/criteria', (_req, res) => {
 // ---- Parques (Conhecer) ----
 app.get('/api/parks', (req, res) => {
   const q = String(req.query.q ?? '').toLowerCase().trim();
-  const parks = store.list();
+  const parks = store.list().map((p) => locations.isPending(p) ? { ...p, geocoding: true } : p);
   res.json(
     q
       ? parks.filter((p) => [p.name, p.city, p.region].some((s) => s.toLowerCase().includes(q)))
@@ -79,7 +79,28 @@ app.post('/api/ahp/evaluate', (req, res) => {
     if (!p) throw new ValidationError(`Parque desconhecido: ${id}`);
     return p;
   });
-  res.json(evaluate(parks, body));
+  const result = evaluate(parks, body);
+  result.simulationId = store.saveSimulation(result);
+  res.json(result);
+});
+
+// ---- Histórico de simulações ----
+app.get('/api/simulations', (req, res) => {
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 50));
+  res.json(store.listSimulations(limit));
+});
+
+app.get('/api/simulations/:id', (req, res) => {
+  const sim = store.getSimulation(Number(req.params.id));
+  if (!sim) return void res.status(404).json({ error: 'Simulação não encontrada.' });
+  res.json(sim);
+});
+
+app.delete('/api/simulations/:id', (req, res) => {
+  if (!store.deleteSimulation(Number(req.params.id))) {
+    return void res.status(404).json({ error: 'Simulação não encontrada.' });
+  }
+  res.status(204).end();
 });
 
 // Em produção, serve o frontend compilado.
@@ -104,5 +125,6 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = Number(process.env.API_PORT ?? 3001);
 app.listen(PORT, () => {
+  locations.schedule();
   console.log(`D4SP API a correr em http://localhost:${PORT}`);
 });
