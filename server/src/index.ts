@@ -79,7 +79,28 @@ app.post('/api/ahp/evaluate', (req, res) => {
     if (!p) throw new ValidationError(`Parque desconhecido: ${id}`);
     return p;
   });
-  res.json(evaluate(parks, body));
+  const result = evaluate(parks, body);
+  result.simulationId = store.saveSimulation(result);
+  res.json(result);
+});
+
+// ---- Histórico de simulações ----
+app.get('/api/simulations', (req, res) => {
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 50));
+  res.json(store.listSimulations(limit));
+});
+
+app.get('/api/simulations/:id', (req, res) => {
+  const sim = store.getSimulation(Number(req.params.id));
+  if (!sim) return void res.status(404).json({ error: 'Simulação não encontrada.' });
+  res.json(sim);
+});
+
+app.delete('/api/simulations/:id', (req, res) => {
+  if (!store.deleteSimulation(Number(req.params.id))) {
+    return void res.status(404).json({ error: 'Simulação não encontrada.' });
+  }
+  res.status(204).end();
 });
 
 // Em produção, serve o frontend compilado.

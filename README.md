@@ -70,8 +70,27 @@ A porta da API pode ser alterada com `API_PORT`.
 | POST | `/api/parks/reset` | Repor dados de exemplo |
 | POST | `/api/ahp/weights` | Pesos + consistência de uma matriz |
 | POST | `/api/ahp/evaluate` | Ranking completo (`parkIds`, `matrix`, `areaM2`, `months`) |
+| GET | `/api/simulations` | Histórico de simulações |
+| GET | `/api/simulations/:id` | Detalhe (matriz, pesos, ranking) |
+| DELETE | `/api/simulations/:id` | Apagar simulação |
 
-Os dados ficam em `server/data/parks.json`, criado a partir de `server/data/seed.json`.
+## Base de dados (SQLite)
+
+Os dados ficam em `server/data/d4sp.db` (SQLite, através do módulo `node:sqlite` do Node ≥ 22.13, sem dependências nativas).
+O esquema está em [`server/db/schema.sql`](server/db/schema.sql) e é criado automaticamente no arranque; se não houver parques, são carregados os de `server/data/seed.json`.
+
+| Tabela | Conteúdo |
+|--------|----------|
+| `criteria` | Os 10 critérios (sincronizados com `shared/criteria.ts`) |
+| `parks` | Parques de ciência e tecnologia |
+| `park_values` | Valor de cada parque em cada critério |
+| `simulations` | Cada cálculo AHP: área, meses, matriz, RC, recomendado |
+| `simulation_weights` | Pesos dos critérios de cada simulação |
+| `simulation_results` | Ranking e custos de cada simulação |
+
+Repor os dados de exemplo (o histórico de simulações mantém-se): `npm run db:reset -w server`.
+Inspecionar: `sqlite3 server/data/d4sp.db`.
+
 **Os valores de exemplo são ilustrativos** e devem ser substituídos pelos dados recolhidos pela equipa.
 
 ## Formato CSV de importação
