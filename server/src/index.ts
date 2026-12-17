@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { CRITERIA } from '../../shared/criteria';
 import { consistency, evaluate, normalizeMatrix, priorityVector } from '../../shared/ahp';
 import type { EvaluateRequest } from '../../shared/types';
-import { store, ValidationError } from './store';
+import { locations, store, ValidationError } from './store';
 
 const app = express();
 app.use(cors());
@@ -23,7 +23,7 @@ app.get('/api/criteria', (_req, res) => {
 // ---- Parques (Conhecer) ----
 app.get('/api/parks', (req, res) => {
   const q = String(req.query.q ?? '').toLowerCase().trim();
-  const parks = store.list();
+  const parks = store.list().map((p) => locations.isPending(p) ? { ...p, geocoding: true } : p);
   res.json(
     q
       ? parks.filter((p) => [p.name, p.city, p.region].some((s) => s.toLowerCase().includes(q)))
@@ -104,5 +104,6 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = Number(process.env.API_PORT ?? 3001);
 app.listen(PORT, () => {
+  locations.schedule();
   console.log(`D4SP API a correr em http://localhost:${PORT}`);
 });

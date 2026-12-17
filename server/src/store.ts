@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CRITERIA } from '../../shared/criteria';
 import type { Park, ParkValues } from '../../shared/types';
+import { geocoder, locationQuery, validCoordinates } from './geocode';
 
 const dataDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 const DB_FILE = process.env.D4SP_DB ?? join(dataDir, 'parks.json');
@@ -15,8 +16,15 @@ function readJson<T>(file: string): T {
 
 let parks: Park[] = existsSync(DB_FILE) ? readJson<Park[]>(DB_FILE) : readJson<Park[]>(SEED_FILE);
 
-function persist() {
+function save() {
   writeFileSync(DB_FILE, JSON.stringify(parks, null, 2));
+}
+
+export const locations = geocoder(() => parks, save);
+
+function persist() {
+  save();
+  locations.schedule();
 }
 
 export class ValidationError extends Error {}
@@ -36,15 +44,38 @@ export function sanitizePark(input: unknown, id?: string): Park {
     if (c.max !== undefined && v > c.max) throw new ValidationError(`"${c.name}" tem de ser ≤ ${c.max}.`);
     values[c.id] = v;
   }
-  return {
+  const park: Park = {
     id: id ?? (typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : randomUUID()),
     name,
+    address: String(raw.address ?? '').trim() || undefined,
     city: String(raw.city ?? '').trim(),
     region: String(raw.region ?? '').trim(),
     description: raw.description ? String(raw.description).trim() : undefined,
     website: raw.website ? String(raw.website).trim() : undefined,
     values,
   };
+  const parse = (v: unknown) => {
+    if (v == null || (typeof v === 'string' && !v.trim())) return undefined;
+    if (typeof v === 'string') return Number(v.replace(',', '.'));
+    return typeof v === 'number' ? v : NaN;
+  };
+  const latitude = parse(raw.latitude);
+  const longitude = parse(raw.longitude);
+  const previous = parks.find((p) => p.id === park.id);
+  if (latitude !== undefined || longitude !== undefined) {
+    if (latitude === undefined || longitude === undefined || !validCoordinates({ latitude, longitude })) {
+      throw new ValidationError('Indique um par válido de latitude e longitude.');
+    }
+    // Um PUT ou CSV pode trazer as coordenadas antigas junto à nova morada.
+    if (!previous || locationQuery(previous) === locationQuery(park) ||
+        previous.latitude !== latitude || previous.longitude !== longitude) {
+      Object.assign(park, { latitude, longitude });
+    }
+  } else if (previous && locationQuery(previous) === locationQuery(park)) {
+    park.latitude = previous.latitude;
+    park.longitude = previous.longitude;
+  }
+  return park;
 }
 
 export const store = {
