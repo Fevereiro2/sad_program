@@ -186,6 +186,13 @@ export default function ResultsView({ result, onBack, onShare }: Props) {
           RC = IC / IA, com IC = (λmax − n) / (n − 1). Valores abaixo de {CR_THRESHOLD} indicam julgamentos aceitavelmente
           consistentes (Saaty).
         </p>
+        {consistency.cr < 1e-9 && (
+          <p className="note">
+            RC = 0 indica julgamentos perfeitamente coerentes. Isto acontece sempre no modo simples (a matriz é gerada a
+            partir das notas) ou quando todas as comparações estão em 1. Use a comparação par-a-par para avaliar a
+            coerência real das suas preferências.
+          </p>
+        )}
       </div>
 
       <div className="next">

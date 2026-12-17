@@ -16,6 +16,7 @@ const EMPTY: ParkValues = {
 export default function ParkForm({ park, onCancel, onSave }: Props) {
   const [name, setName] = useState(park?.name ?? '');
   const [city, setCity] = useState(park?.city ?? '');
+  const [address, setAddress] = useState(park?.address ?? '');
   const [region, setRegion] = useState(park?.region ?? '');
   const [description, setDescription] = useState(park?.description ?? '');
   const [values, setValues] = useState<Record<CriterionId, string>>(
@@ -27,7 +28,7 @@ export default function ParkForm({ park, onCancel, onSave }: Props) {
     e.preventDefault();
     setSaving(true);
     const parsed = Object.fromEntries(CRITERIA.map((c) => [c.id, Number(values[c.id].replace(',', '.'))])) as ParkValues;
-    await onSave({ name, city, region, description: description || undefined, values: parsed });
+    await onSave({ name, city, address, region, website: park?.website, description: description || undefined, values: parsed });
     setSaving(false);
   };
 
@@ -47,6 +48,10 @@ export default function ParkForm({ park, onCancel, onSave }: Props) {
           <label>
             Região
             <input value={region} onChange={(e) => setRegion(e.target.value)} />
+          </label>
+          <label className="span2">
+            Morada
+            <input placeholder="Sem morada, o mapa usa a cidade" value={address} onChange={(e) => setAddress(e.target.value)} />
           </label>
           <label className="span2">
             Descrição

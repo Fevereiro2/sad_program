@@ -20,20 +20,23 @@ const TABS: { id: Tab; label: string }[] = [
 export interface Simulation {
   selectedIds: string[];
   matrix: number[][];
+  /** Comparações par-a-par guardadas enquanto se usa o modo simples. */
+  pairMatrix?: number[][];
   importance: number[];
   mode: 'simples' | 'avancado';
   areaM2: number;
   months: number;
 }
 
-const STORAGE_KEY = 'd4sp.simulation';
+// v2: a comparação par-a-par passou a ser o modo por defeito.
+const STORAGE_KEY = 'd4sp.simulation.v2';
 
 function loadSimulation(): Simulation {
   const fallback: Simulation = {
     selectedIds: [],
     matrix: identityMatrix(CRITERIA.length),
     importance: CRITERIA.map(() => 5),
-    mode: 'simples',
+    mode: 'avancado',
     areaM2: 50,
     months: 12,
   };
@@ -70,6 +73,28 @@ export default function App() {
   useEffect(() => {
     void refreshParks();
   }, [refreshParks]);
+
+  useEffect(() => {
+    if (tab !== 'conhecer' || !parks.some((p) => p.geocoding)) return;
+    let active = true;
+    let loading = false;
+    const timer = setInterval(async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const list = await api.listParks();
+        if (active) setParks(list);
+      } catch {
+        // Manter a tabela disponível e tentar novamente no próximo intervalo.
+      } finally {
+        loading = false;
+      }
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [parks, tab]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sim));
