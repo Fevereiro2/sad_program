@@ -88,4 +88,6 @@ export interface EvaluateResponse {
   recommended: ParkResult;
   generatedAt: string;
   input: EvaluateRequest;
+  /** Id da simulação guardada na base de dados (definido pelo servidor). */
+  simulationId?: number;
 }

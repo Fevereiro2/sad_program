@@ -20,20 +20,23 @@ const TABS: { id: Tab; label: string }[] = [
 export interface Simulation {
   selectedIds: string[];
   matrix: number[][];
+  /** Comparações par-a-par guardadas enquanto se usa o modo simples. */
+  pairMatrix?: number[][];
   importance: number[];
   mode: 'simples' | 'avancado';
   areaM2: number;
   months: number;
 }
 
-const STORAGE_KEY = 'd4sp.simulation';
+// v2: a comparação par-a-par passou a ser o modo por defeito.
+const STORAGE_KEY = 'd4sp.simulation.v2';
 
 function loadSimulation(): Simulation {
   const fallback: Simulation = {
     selectedIds: [],
     matrix: identityMatrix(CRITERIA.length),
     importance: CRITERIA.map(() => 5),
-    mode: 'simples',
+    mode: 'avancado',
     areaM2: 50,
     months: 12,
   };
