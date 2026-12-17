@@ -32,6 +32,15 @@ export default function SimulateView({ parks, sim, setSim, onResult }: Props) {
     return { ...best, suggested: Math.min(9, Math.max(1 / 9, weights[best.i] / weights[best.j])) };
   }, [cons.consistent, sim.matrix, weights]);
 
+  /** Troca de modo sem perder as comparações par-a-par já feitas. */
+  const setMode = (mode: Simulation['mode']) =>
+    setSim((s) => {
+      if (s.mode === mode) return s;
+      return mode === 'simples'
+        ? { ...s, mode, pairMatrix: s.matrix, matrix: matrixFromImportance(s.importance) }
+        : { ...s, mode, matrix: s.pairMatrix ?? s.matrix, pairMatrix: undefined };
+    });
+
   const setImportance = (idx: number, v: number) =>
     setSim((s) => {
       const importance = s.importance.map((x, i) => (i === idx ? v : x));
@@ -65,6 +74,7 @@ export default function SimulateView({ parks, sim, setSim, onResult }: Props) {
     }
   };
 
+  const allEqual = sim.matrix.every((row) => row.every((a) => a === 1));
   const selectedCount = sim.selectedIds.length;
   const maxW = Math.max(...weights);
 
@@ -141,11 +151,11 @@ export default function SimulateView({ parks, sim, setSim, onResult }: Props) {
             <span className="mono">C</span> Importância dos critérios
           </h3>
           <div className="segmented">
-            <button className={sim.mode === 'simples' ? 'on' : ''} onClick={() => setSim((s) => ({ ...s, mode: 'simples', matrix: matrixFromImportance(s.importance) }))}>
-              Modo simples
-            </button>
-            <button className={sim.mode === 'avancado' ? 'on' : ''} onClick={() => setSim((s) => ({ ...s, mode: 'avancado' }))}>
+            <button className={sim.mode === 'avancado' ? 'on' : ''} onClick={() => setMode('avancado')}>
               Comparação par-a-par
+            </button>
+            <button className={sim.mode === 'simples' ? 'on' : ''} onClick={() => setMode('simples')}>
+              Modo simples
             </button>
           </div>
         </div>
@@ -154,7 +164,7 @@ export default function SimulateView({ parks, sim, setSim, onResult }: Props) {
           <>
             <p className="note">
               Classifique cada critério de 1 (pouco importante) a 9 (muito importante). A matriz AHP é gerada
-              automaticamente e é sempre consistente. Para um julgamento mais rigoroso use a comparação par-a-par.
+              automaticamente e é sempre perfeitamente consistente (RC = 0). Para um julgamento mais rigoroso use a comparação par-a-par.
             </p>
             <div className="importance-list">
               {CRITERIA.map((c, i) => (
@@ -240,6 +250,25 @@ export default function SimulateView({ parks, sim, setSim, onResult }: Props) {
             <dt>IA (n = {CRITERIA.length})</dt>
             <dd>{fmtNum(cons.ri)}</dd>
           </dl>
+          {sim.mode === 'simples' ? (
+            <div className="cr-explain">
+              <span>
+                No modo simples o RC é <strong>sempre 0</strong>: a matriz é calculada a partir das notas (ex.: 6 vs 3 →
+                2×), por isso as comparações nunca se contradizem. Para medir a coerência dos seus julgamentos, use a
+                comparação par-a-par.
+              </span>
+              <button className="btn small" onClick={() => setMode('avancado')}>
+                Usar comparação par-a-par
+              </button>
+            </div>
+          ) : (
+            allEqual && (
+              <div className="cr-explain">
+                Todas as comparações estão em 1 (igual importância), por isso o RC é 0. Ajuste os pares acima para indicar
+                as suas preferências.
+              </div>
+            )
+          )}
           {worstPair && (
             <div className="suggestion">
               Sugestão: rever <strong>{CRITERIA[worstPair.i].name}</strong> vs <strong>{CRITERIA[worstPair.j].name}</strong>{' '}
