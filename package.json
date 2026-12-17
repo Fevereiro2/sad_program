@@ -1,0 +1,17 @@
+{
+  "name": "d4sp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "D4SP — Sistema de Apoio à Decisão para escolha de Parques de Ciência e Tecnologia (AHP)",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n server,client -c yellow,cyan \"npm:dev -w server\" \"npm:dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
