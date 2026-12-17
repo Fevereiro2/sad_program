@@ -165,6 +165,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stats dt { color: var(--muted); }
 .stats dd { margin: 0; text-align: right; }
 .stats.wide { font-size: 15px; margin-bottom: 16px; }
+.cr-explain { margin-top: 16px; padding: 12px; border-radius: 10px; background: rgba(246, 248, 252, 0.06); font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cr-explain strong { color: var(--text); }
 .suggestion { margin-top: 16px; padding: 12px; border-radius: 10px; background: rgba(228, 106, 106, 0.1); font-size: 13px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 
 /* ---- Resultados ---- */

@@ -31,6 +31,10 @@ export interface Park {
   id: string;
   name: string;
   city: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  geocoding?: boolean;
   region: string;
   description?: string;
   website?: string;
@@ -84,4 +88,6 @@ export interface EvaluateResponse {
   recommended: ParkResult;
   generatedAt: string;
   input: EvaluateRequest;
+  /** Id da simulação guardada na base de dados (definido pelo servidor). */
+  simulationId?: number;
 }

@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
-    "test": "tsx --test src/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "dev": "node --watch --disable-warning=ExperimentalWarning --import tsx src/index.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
+    "test": "D4SP_DB=:memory: node --disable-warning=ExperimentalWarning --import tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "db:reset": "node --disable-warning=ExperimentalWarning --import tsx src/reset-db.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
