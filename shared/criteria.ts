@@ -1,0 +1,103 @@
+import type { Criterion } from './types';
+
+/** Os 10 critérios do D4SP, pela ordem usada na matriz de comparações. */
+export const CRITERIA: Criterion[] = [
+  {
+    id: 'zona',
+    name: 'Zona geográfica',
+    unit: '1–5',
+    type: 'benefit',
+    min: 1,
+    max: 5,
+    description: 'Atratividade da localização: proximidade a centros urbanos, universidades e clientes.',
+  },
+  {
+    id: 'rececionista',
+    name: 'Rececionista',
+    unit: 'h/dia',
+    type: 'benefit',
+    min: 0,
+    max: 24,
+    description: 'Horas diárias com serviço de receção/atendimento.',
+  },
+  {
+    id: 'wifi',
+    name: 'Rede Wi-Fi',
+    unit: 'Mbps',
+    type: 'benefit',
+    min: 0,
+    description: 'Velocidade da rede Wi-Fi disponibilizada.',
+  },
+  {
+    id: 'salas',
+    name: 'Salas para reuniões',
+    unit: 'salas',
+    type: 'benefit',
+    min: 0,
+    description: 'Número de salas de reunião disponíveis para as empresas residentes.',
+  },
+  {
+    id: 'estacionamento',
+    name: 'Estacionamento',
+    unit: 'lugares',
+    type: 'benefit',
+    min: 0,
+    description: 'Lugares de estacionamento disponíveis.',
+  },
+  {
+    id: 'transportes',
+    name: 'Transportes públicos',
+    unit: 'linhas',
+    type: 'benefit',
+    min: 0,
+    description: 'Linhas de transporte público com paragem a menos de 500 m.',
+  },
+  {
+    id: 'cantina',
+    name: 'Cantina ou restaurante',
+    unit: '1–5',
+    type: 'benefit',
+    min: 1,
+    max: 5,
+    description: 'Oferta e qualidade de restauração no parque (1 = inexistente, 5 = excelente).',
+  },
+  {
+    id: 'lazer',
+    name: 'Área de lazer',
+    unit: '1–5',
+    type: 'benefit',
+    min: 1,
+    max: 5,
+    description: 'Espaços verdes, de descanso e de convívio (1 = inexistente, 5 = excelente).',
+  },
+  {
+    id: 'climatizacao',
+    name: 'Climatização',
+    unit: '1–5',
+    type: 'benefit',
+    min: 1,
+    max: 5,
+    description: 'Qualidade do sistema de climatização dos espaços (1 = inexistente, 5 = excelente).',
+  },
+  {
+    id: 'preco',
+    name: 'Preço por m²',
+    unit: '€/m²/mês',
+    type: 'cost',
+    min: 0,
+    description: 'Custo mensal de arrendamento por metro quadrado (quanto menor, melhor).',
+  },
+];
+
+/** Escala fundamental de Saaty. */
+export const SAATY_LABELS: Record<number, string> = {
+  1: 'Igual importância',
+  2: 'Igual a moderada',
+  3: 'Moderadamente mais importante',
+  4: 'Moderada a forte',
+  5: 'Fortemente mais importante',
+  6: 'Forte a muito forte',
+  7: 'Muito fortemente mais importante',
+  8: 'Muito forte a extrema',
+  9: 'Extremamente mais importante',
+};
