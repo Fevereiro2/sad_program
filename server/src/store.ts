@@ -3,11 +3,20 @@ import { randomUUID } from 'node:crypto';
 import { CRITERIA } from '../../shared/criteria';
 import type { CriterionId, EvaluateResponse, Park, ParkValues } from '../../shared/types';
 import { openDatabase, readSeed, transaction } from './db';
+import { geocoder, locationQuery, validCoordinates } from './geocode';
 
 export class ValidationError extends Error {}
 
-/** Valida e normaliza os dados de um parque recebidos pela API. */
-export function sanitizePark(input: unknown, id?: string): Park {
+/**
+ * Valida e normaliza os dados de um parque recebidos pela API.
+ * `findPrevious` devolve a versão guardada do parque, para manter as coordenadas
+ * quando a morada não muda.
+ */
+export function sanitizePark(
+  input: unknown,
+  id?: string,
+  findPrevious: (id: string) => Park | undefined = (pid) => store.get(pid),
+): Park {
   if (!input || typeof input !== 'object') throw new ValidationError('Parque inválido.');
   const raw = input as Record<string, unknown>;
   const name = String(raw.name ?? '').trim();
@@ -23,20 +32,46 @@ export function sanitizePark(input: unknown, id?: string): Park {
     if (c.max !== undefined && v > c.max) throw new ValidationError(`"${c.name}" tem de ser ≤ ${c.max}.`);
     values[c.id] = v;
   }
-  return {
+  const park: Park = {
     id: id ?? (typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : randomUUID()),
     name,
+    address: String(raw.address ?? '').trim() || undefined,
     city: String(raw.city ?? '').trim(),
     region: String(raw.region ?? '').trim(),
     description: raw.description ? String(raw.description).trim() : undefined,
     website: raw.website ? String(raw.website).trim() : undefined,
     values,
   };
+  const parse = (v: unknown) => {
+    if (v == null || (typeof v === 'string' && !v.trim())) return undefined;
+    if (typeof v === 'string') return Number(v.replace(',', '.'));
+    return typeof v === 'number' ? v : NaN;
+  };
+  const latitude = parse(raw.latitude);
+  const longitude = parse(raw.longitude);
+  const previous = findPrevious(park.id);
+  if (latitude !== undefined || longitude !== undefined) {
+    if (latitude === undefined || longitude === undefined || !validCoordinates({ latitude, longitude })) {
+      throw new ValidationError('Indique um par válido de latitude e longitude.');
+    }
+    // Um PUT ou CSV pode trazer as coordenadas antigas junto à nova morada.
+    if (!previous || locationQuery(previous) === locationQuery(park) ||
+        previous.latitude !== latitude || previous.longitude !== longitude) {
+      Object.assign(park, { latitude, longitude });
+    }
+  } else if (previous && locationQuery(previous) === locationQuery(park)) {
+    park.latitude = previous.latitude;
+    park.longitude = previous.longitude;
+  }
+  return park;
 }
 
 interface ParkRow {
   id: string;
   name: string;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   city: string;
   region: string;
   description: string | null;
@@ -60,21 +95,25 @@ export interface SimulationSummary {
   alternatives: number;
 }
 
-export function createStore(db: DatabaseSync) {
+/** `onChange` é chamado depois de cada alteração aos parques (ex.: para geolocalizar). */
+export function createStore(db: DatabaseSync, onChange: () => void = () => {}) {
   const q = {
-    allParks: db.prepare('SELECT id, name, city, region, description, website FROM parks ORDER BY created_at, rowid'),
-    oneParks: db.prepare('SELECT id, name, city, region, description, website FROM parks WHERE id = ?'),
+    allParks: db.prepare('SELECT id, name, address, latitude, longitude, city, region, description, website FROM parks ORDER BY created_at, rowid'),
+    oneParks: db.prepare('SELECT id, name, address, latitude, longitude, city, region, description, website FROM parks WHERE id = ?'),
     allValues: db.prepare('SELECT park_id, criterion_id, value FROM park_values'),
     parkValues: db.prepare('SELECT park_id, criterion_id, value FROM park_values WHERE park_id = ?'),
     exists: db.prepare('SELECT 1 FROM parks WHERE id = ?'),
-    insertPark: db.prepare('INSERT INTO parks (id, name, city, region, description, website) VALUES (?, ?, ?, ?, ?, ?)'),
+    insertPark: db.prepare(
+      'INSERT INTO parks (id, name, address, latitude, longitude, city, region, description, website) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ),
     updatePark: db.prepare(
-      "UPDATE parks SET name = ?, city = ?, region = ?, description = ?, website = ?, updated_at = datetime('now') WHERE id = ?",
+      "UPDATE parks SET name = ?, address = ?, latitude = ?, longitude = ?, city = ?, region = ?, description = ?, website = ?, updated_at = datetime('now') WHERE id = ?",
     ),
     upsertValue: db.prepare(
       'INSERT INTO park_values (park_id, criterion_id, value) VALUES (?, ?, ?) ON CONFLICT(park_id, criterion_id) DO UPDATE SET value = excluded.value',
     ),
     deletePark: db.prepare('DELETE FROM parks WHERE id = ?'),
+    setCoords: db.prepare('UPDATE parks SET latitude = ?, longitude = ? WHERE id = ? AND latitude IS NULL'),
     countParks: db.prepare('SELECT COUNT(*) AS n FROM parks'),
     insertSim: db.prepare(
       'INSERT INTO simulations (area_m2, months, matrix_json, consistency_ratio, lambda_max, recommended_park_id, recommended_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -101,6 +140,9 @@ export function createStore(db: DatabaseSync) {
     return {
       id: row.id,
       name: row.name,
+      address: row.address ?? undefined,
+      latitude: row.latitude ?? undefined,
+      longitude: row.longitude ?? undefined,
       city: row.city,
       region: row.region,
       description: row.description ?? undefined,
@@ -110,12 +152,24 @@ export function createStore(db: DatabaseSync) {
   }
 
   function writePark(p: Park, isNew: boolean) {
-    if (isNew) q.insertPark.run(p.id, p.name, p.city, p.region, p.description ?? null, p.website ?? null);
-    else q.updatePark.run(p.name, p.city, p.region, p.description ?? null, p.website ?? null, p.id);
+    const fields = [
+      p.address ?? null, p.latitude ?? null, p.longitude ?? null,
+      p.city, p.region, p.description ?? null, p.website ?? null,
+    ] as const;
+    if (isNew) q.insertPark.run(p.id, p.name, ...fields);
+    else q.updatePark.run(p.name, ...fields, p.id);
     for (const c of CRITERIA) q.upsertValue.run(p.id, c.id, p.values[c.id]);
   }
 
   const exists = (id: string) => q.exists.get(id) !== undefined;
+
+  function loadSeed() {
+    const seed = readSeed().map((p) => sanitizePark(p, undefined, () => undefined));
+    transaction(db, () => {
+      db.exec('DELETE FROM parks');
+      for (const p of seed) writePark(p, true);
+    });
+  }
 
   const store = {
     list(): Park[] {
@@ -131,15 +185,17 @@ export function createStore(db: DatabaseSync) {
       return row ? toPark(row, q.parkValues.all(id) as unknown as ValueRow[]) : undefined;
     },
     create(input: unknown): Park {
-      const park = sanitizePark(input);
+      const park = sanitizePark(input, undefined, () => undefined);
       if (exists(park.id)) park.id = randomUUID();
       transaction(db, () => writePark(park, true));
+      onChange();
       return park;
     },
     update(id: string, input: unknown): Park | undefined {
       if (!exists(id)) return undefined;
-      const park = sanitizePark(input, id);
+      const park = sanitizePark(input, id, store.get);
       transaction(db, () => writePark(park, false));
+      onChange();
       return park;
     },
     remove(id: string): boolean {
@@ -147,7 +203,7 @@ export function createStore(db: DatabaseSync) {
     },
     /** Importa vários parques; os que têm id existente são atualizados. Tudo ou nada. */
     import(items: unknown[]): { created: number; updated: number } {
-      const parks = items.map((it) => sanitizePark(it));
+      const parks = items.map((it) => sanitizePark(it, undefined, store.get));
       let created = 0;
       let updated = 0;
       transaction(db, () => {
@@ -158,20 +214,27 @@ export function createStore(db: DatabaseSync) {
           else updated++;
         }
       });
+      onChange();
       return { created, updated };
     },
     /** Apaga todos os parques e volta a carregar o seed.json. O histórico de simulações mantém-se. */
     reset(): Park[] {
-      const seed = readSeed().map((p) => sanitizePark(p));
-      transaction(db, () => {
-        db.exec('DELETE FROM parks');
-        for (const p of seed) writePark(p, true);
-      });
+      loadSeed();
+      onChange();
       return store.list();
     },
+    /** Carrega o seed.json se não houver parques (sem disparar a geolocalização). */
     seedIfEmpty() {
       const { n } = q.countParks.get() as { n: number };
-      if (n === 0) store.reset();
+      if (n === 0) loadSeed();
+    },
+    /** Grava as coordenadas encontradas pelo geocoder (só em parques ainda sem coordenadas). */
+    setCoordinates(parks: Park[]) {
+      transaction(db, () => {
+        for (const p of parks) {
+          if (p.latitude != null && p.longitude != null) q.setCoords.run(p.latitude, p.longitude, p.id);
+        }
+      });
     },
 
     // ---- Simulações ----
@@ -243,5 +306,9 @@ export function createStore(db: DatabaseSync) {
 
 export type Store = ReturnType<typeof createStore>;
 
-export const store = createStore(openDatabase());
+export const store: Store = createStore(openDatabase(), () => locations.schedule());
+
+/** Geolocalização dos parques sem coordenadas (Photon); ver geocode.ts. */
+export const locations = geocoder(() => store.list(), (updated) => store.setCoordinates(updated));
+
 store.seedIfEmpty();

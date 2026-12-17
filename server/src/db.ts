@@ -28,11 +28,23 @@ export function transaction<T>(db: DatabaseSync, fn: () => T): T {
   }
 }
 
+/** Acrescenta colunas novas a bases de dados criadas com versões anteriores do esquema. */
+function migrate(db: DatabaseSync) {
+  const columns = new Set(
+    (db.prepare('PRAGMA table_info(parks)').all() as { name: string }[]).map((c) => c.name),
+  );
+  const added: Record<string, string> = { address: 'TEXT', latitude: 'REAL', longitude: 'REAL' };
+  for (const [name, type] of Object.entries(added)) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE parks ADD COLUMN ${name} ${type}`);
+  }
+}
+
 /** Abre a base de dados, cria o esquema e sincroniza a tabela de critérios. */
 export function openDatabase(file = DB_FILE): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(readFileSync(SCHEMA_FILE, 'utf8'));
+  migrate(db);
 
   const upsert = db.prepare(`
     INSERT INTO criteria (id, position, name, unit, type, min_value, max_value, description)

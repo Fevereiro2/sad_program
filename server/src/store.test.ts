@@ -53,3 +53,17 @@ test('simulações são guardadas e sobrevivem à remoção do parque', () => {
   assert.equal(s.listSimulations()[0].id, id);
   assert.equal(s.deleteSimulation(id), true);
 });
+
+test('coordenadas são gravadas e mantidas enquanto a morada não muda', () => {
+  const s = fresh();
+  const park = s.get('uptec')!;
+  assert.equal(park.latitude, undefined);
+  s.setCoordinates([{ ...park, latitude: 41.18, longitude: -8.6 }]);
+  assert.equal(s.get('uptec')?.latitude, 41.18);
+  // PUT sem coordenadas e com a mesma morada mantém-nas
+  s.update('uptec', { ...park, latitude: undefined, longitude: undefined, name: 'UPTEC 2' });
+  assert.equal(s.get('uptec')?.longitude, -8.6);
+  // Nova morada sem coordenadas limpa-as para voltar a geolocalizar
+  s.update('uptec', { ...park, address: 'Rua Nova, 1', latitude: undefined, longitude: undefined });
+  assert.equal(s.get('uptec')?.latitude, undefined);
+});

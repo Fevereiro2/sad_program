@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS criteria (
 CREATE TABLE IF NOT EXISTS parks (
   id          TEXT PRIMARY KEY,
   name        TEXT NOT NULL,
+  address     TEXT,                          -- morada (opcional; sem ela o mapa usa a cidade)
+  latitude    REAL CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+  longitude   REAL CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
   city        TEXT NOT NULL DEFAULT '',
   region      TEXT NOT NULL DEFAULT '',
   description TEXT,
