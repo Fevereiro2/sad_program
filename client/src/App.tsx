@@ -72,6 +72,28 @@ export default function App() {
   }, [refreshParks]);
 
   useEffect(() => {
+    if (tab !== 'conhecer' || !parks.some((p) => p.geocoding)) return;
+    let active = true;
+    let loading = false;
+    const timer = setInterval(async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const list = await api.listParks();
+        if (active) setParks(list);
+      } catch {
+        // Manter a tabela disponível e tentar novamente no próximo intervalo.
+      } finally {
+        loading = false;
+      }
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [parks, tab]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sim));
   }, [sim]);
 

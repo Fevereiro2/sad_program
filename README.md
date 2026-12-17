@@ -16,7 +16,7 @@ npm run dev        # API em http://localhost:3001 + frontend em http://localhost
 Outros comandos:
 
 ```bash
-npm test           # testes do motor AHP
+npm test           # testes do motor AHP e da localização
 npm run typecheck
 npm run build      # compila o frontend para client/dist
 npm start          # servidor serve a API e o frontend compilado em http://localhost:3001
@@ -74,10 +74,20 @@ A porta da API pode ser alterada com `API_PORT`.
 Os dados ficam em `server/data/parks.json`, criado a partir de `server/data/seed.json`.
 **Os valores de exemplo são ilustrativos** e devem ser substituídos pelos dados recolhidos pela equipa.
 
+## Mapa de parques
+
+Em «Conhecer», o mapa e a tabela usam a mesma lista de `GET /api/parks`. O mapa abre no continente e inclui atalhos para os Açores e a Madeira. Os mosaicos do OpenStreetMap requerem acesso à Internet.
+
+O servidor envia a morada e a cidade, ou apenas a cidade, ao [Photon](https://github.com/komoot/photon) para obter coordenadas em Portugal. Uma localização por cidade é aproximada. Os pedidos são sequenciais, com uma pausa de 1,1 segundos. Para utilização intensiva, configure `D4SP_PHOTON_URL` com o URL completo de uma instância própria compatível com `/api/`.
+
+O servidor verifica os registos sem coordenadas no arranque e depois de alterações. Enquanto a pesquisa decorre, a listagem indica `geocoding: true`. Quando encontra uma localização, guarda as coordenadas no ficheiro de dados. Se a pesquisa falhar, o parque continua disponível na tabela e na simulação. Pode corrigir a morada ou importar coordenadas explícitas.
+
 ## Formato CSV de importação
 
 Separador `;` ou `,`, com cabeçalho:
 
 ```
-name;city;region;zona;rececionista;wifi;salas;estacionamento;transportes;cantina;lazer;climatizacao;preco
+name;city;region;address;latitude;longitude;zona;rececionista;wifi;salas;estacionamento;transportes;cantina;lazer;climatizacao;preco
 ```
+
+Os campos `address`, `latitude` e `longitude` são opcionais em CSV e JSON. Indique as duas coordenadas em graus decimais ou deixe ambas em branco para localização automática. Inclua `id` para atualizar um parque existente.

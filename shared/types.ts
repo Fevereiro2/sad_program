@@ -31,6 +31,10 @@ export interface Park {
   id: string;
   name: string;
   city: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  geocoding?: boolean;
   region: string;
   description?: string;
   website?: string;
