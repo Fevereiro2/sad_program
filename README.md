@@ -95,7 +95,11 @@ Inspecionar: `sqlite3 server/data/d4sp.db`.
 
 ## Mapa de parques
 
-Em «Conhecer», o mapa e a tabela usam a mesma lista de `GET /api/parks`. O mapa abre no continente e inclui atalhos para os Açores e a Madeira. Os mosaicos do OpenStreetMap requerem acesso à Internet.
+Em «Conhecer», o mapa e a tabela usam a mesma lista de `GET /api/parks`. O mapa enquadra o continente e os parques disponíveis, com atalhos para os Açores e a Madeira. Os mosaicos do OpenStreetMap requerem acesso à Internet.
+
+A pesquisa, a região e os intervalos dos dez critérios filtram todos os resultados. A paginação afeta apenas a tabela. Clique num marcador para abrir a página do parque ou no nome para centrar o mapa. Em «Ver 10 critérios» pode consultar, editar ou eliminar o parque.
+
+Clique na linha para selecionar ou desselecionar um parque. Com o teclado, use Enter ou Espaço sobre o nome. As escolhas mantêm-se entre páginas e filtros. Com dois ou mais parques selecionados, «Avançar para simulação» transfere a seleção para «Simular», preservando a matriz, a área e a duração.
 
 O servidor envia a morada e a cidade, ou apenas a cidade, ao [Photon](https://github.com/komoot/photon) para obter coordenadas em Portugal. Uma localização por cidade é aproximada. Os pedidos são sequenciais, com uma pausa de 1,1 segundos. Para utilização intensiva, configure `D4SP_PHOTON_URL` com o URL completo de uma instância própria compatível com `/api/`.
 
