@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CRITERIA } from '../../../shared/criteria';
+import { ParkDialog } from './ParkPanels';
 import type { CriterionId, Park, ParkValues } from '../../../shared/types';
 
 interface Props {
@@ -33,13 +34,12 @@ export default function ParkForm({ park, onCancel, onSave }: Props) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{park ? `Editar ${park.name}` : 'Novo parque'}</h2>
+    <ParkDialog title={park ? `Editar ${park.name}` : 'Novo parque'} close={onCancel} className="park-editor">
+      <form onSubmit={submit}>
         <div className="form-grid">
           <label className="span2">
             Nome
-            <input required value={name} onChange={(e) => setName(e.target.value)} />
+            <input required pattern=".*\S.*" title="Indique o nome do parque." value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label>
             Cidade
@@ -81,6 +81,6 @@ export default function ParkForm({ park, onCancel, onSave }: Props) {
           </button>
         </div>
       </form>
-    </div>
+    </ParkDialog>
   );
 }
