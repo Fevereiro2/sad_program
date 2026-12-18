@@ -30,7 +30,8 @@ async function lookup(query: string): Promise<Coordinates | undefined> {
 
 // Uma consulta por localização. Após cada resposta, verificar novamente os
 // parques atuais para não sobrescrever edições ou recuperar parques removidos.
-export function geocoder(list: () => Park[], save: () => void, search = lookup) {
+// `save` recebe os parques a que foram atribuídas coordenadas, para as gravar.
+export function geocoder(list: () => Park[], save: (updated: Park[]) => void, search = lookup) {
   const pending = new Set<string>();
   const cache = new Map<string, Coordinates>();
   let running = false;
@@ -47,7 +48,7 @@ export function geocoder(list: () => Park[], save: () => void, search = lookup) 
         cache.set(query, point);
         const targets = list().filter(matches);
         for (const park of targets) Object.assign(park, point);
-        if (targets.length) save();
+        if (targets.length) save(targets);
       } catch (error) {
         console.warn('Não foi possível localizar o parque.', error);
       } finally {
