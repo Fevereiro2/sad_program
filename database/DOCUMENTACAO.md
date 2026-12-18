@@ -128,10 +128,59 @@ Tabelas de apoio sem relações: `settings`, `saaty_scale`, `random_index`, `aud
 
 ## Dados de exemplo
 
-- 9 parques com valores **ilustrativos** (os mesmos de `server/data/seed.json`), que devem ser substituídos pelos dados recolhidos pela equipa.
-- 2 simulações calculadas com o mesmo algoritmo de `shared/ahp.ts`. Os resultados foram comparados com o motor da aplicação e coincidem (diferença inferior a 10⁻¹⁶):
-  1. *Startup TIC no Norte/Centro* (modo simples, 80 m², 24 meses): **UPTEC** recomendado, RC = 0.
-  2. *Empresa de serviços na AML* (par-a-par, 200 m², 36 meses): **Taguspark** recomendado, RC = 0,009.
+### Parques
+
+São 9 parques de ciência e tecnologia reais, todos membros da [TecParques](https://tecparques.pt/). Os contactos (morada, site, email e telefone) foram tirados dos sites oficiais.
+
+Os valores de partida vêm de `server/data/seed.json`, cuja origem não está documentada. A 2026-12-17 a equipa procurou cada valor em fontes públicas. Cada valor de `park_values` indica a sua origem em `source_type`:
+
+| `source_type` | Significado | Nº de valores |
+|---|---|---|
+| `official` | Publicado pelo parque (site, regulamento, tabela de preços) | 5 |
+| `listing` | Anúncio de mercado (portal imobiliário) | 1 |
+| `assessment` | Avaliação 1–5 da equipa, fundamentada nos serviços publicados | 11 |
+| `estimate` | Estimativa ainda por confirmar junto do parque | 73 |
+
+As colunas `source_url`, `source_note` e `collected_at` guardam a fonte, a citação e a data. Quando não há fonte, a nota diz o que se encontrou e o que falta confirmar.
+
+**Valores corrigidos face ao seed original:**
+
+| Parque | Critério | Antes | Agora | Fonte |
+|---|---|---|---|---|
+| Avepark | Preço por m² | 6,5 | **6** | Regulamento do AVEPARK, Edital n.º 405/2026, Anexo II |
+| Avepark | Salas para reuniões | 7 | **1** | Mesmo regulamento, art. 8.º |
+| Madan Parque | Rede Wi-Fi | 500 | **1000** | Fibra 1000/400 Mbps (programa BOX) |
+| Parkurbis | Rececionista | 8 | **9** | Horário de funcionamento 9h–18h |
+| Sanjotec | Salas para reuniões | 6 | **3** | Tabela de aluguer de espaços 2026 |
+| Taguspark | Preço por m² | 14,5 | **14,13** | Anúncio no idealista (Núcleo Central) |
+| Sanjotec | Cantina | 2 | **4** | Tem cafetaria e restaurante |
+| Lispolis | Cantina | 4 | **3** | Só tem copa e cafetaria |
+| TecMaia | Área de lazer | 4 | **5** | Ténis, padel, futebol e zona verde |
+| Parkurbis | Climatização | 3 | **4** | Salas de incubação com ar condicionado |
+
+**O que os parques não publicam:** a velocidade do Wi-Fi (exceto o Madan), o número de lugares de estacionamento, as horas de receção (exceto o Parkurbis) e o preço por m² de UPTEC, Lispolis, IPN, TecMaia, Sanjotec, Parkurbis e Madan, todos "sob consulta". Estes valores têm de ser pedidos aos parques. A vista `v_park_values_to_confirm` lista as 73 perguntas, com o email e o telefone de cada parque:
+
+```sql
+SELECT * FROM v_park_data_quality;        -- % de valores com fonte por parque
+SELECT * FROM v_park_values_to_confirm;   -- o que perguntar a cada parque
+```
+
+Para registar uma resposta de um parque:
+
+```sql
+UPDATE park_values
+   SET value = 12, source_type = 'official',
+       source_url = 'email de geral@uptec.up.pt, 2027-01-05',
+       source_note = 'Resposta por email da UPTEC', collected_at = '2027-01-05'
+ WHERE park_id = 'uptec' AND criterion_id = 'preco';
+```
+
+### Simulações
+
+Há 2 simulações calculadas com o mesmo algoritmo de `shared/ahp.ts`. Os resultados foram comparados com o motor da aplicação e coincidem (diferença inferior a 10⁻¹⁶):
+
+1. *Startup TIC no Norte/Centro* (modo simples, 80 m², 24 meses): **UPTEC** recomendado, RC = 0.
+2. *Empresa de serviços na AML* (par-a-par, 200 m², 36 meses): **Taguspark** recomendado, RC = 0,009.
 
 ## Configuração (`settings`)
 

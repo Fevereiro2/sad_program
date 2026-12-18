@@ -52,6 +52,7 @@ function loadSimulation(): Simulation {
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || 'conhecer');
   const [parks, setParks] = useState<Park[]>([]);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sim, setSim] = useState<Simulation>(loadSimulation);
   const [result, setResult] = useState<EvaluateResponse | null>(null);
@@ -60,9 +61,11 @@ export default function App() {
     try {
       const list = await api.listParks();
       setParks(list);
+      const available = new Set(list.map((p) => p.id));
+      setChecked((ids) => new Set([...ids].filter((id) => available.has(id))));
       setLoadError(null);
       setSim((s) => {
-        const valid = s.selectedIds.filter((id) => list.some((p) => p.id === id));
+        const valid = s.selectedIds.filter((id) => available.has(id));
         return { ...s, selectedIds: valid.length ? valid : list.map((p) => p.id) };
       });
     } catch (e) {
@@ -133,7 +136,11 @@ export default function App() {
           </div>
         )}
         {tab === 'conhecer' && (
-          <ParksView parks={parks} onChange={refreshParks} onNext={() => setTab('simular')} />
+          <ParksView parks={parks} onChange={refreshParks} checked={checked} onCheck={setChecked}
+            onNext={() => {
+              setSim((s) => ({ ...s, selectedIds: [...checked] }));
+              setTab('simular');
+            }} />
         )}
         {tab === 'simular' && (
           <SimulateView

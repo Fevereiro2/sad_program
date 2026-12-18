@@ -162,12 +162,23 @@ CREATE INDEX ix_parks_active ON parks(is_active);
 
 -- Valor de cada parque em cada critério (alternativa × critério).
 -- Formato "longo": acrescentar um critério não obriga a alterar a tabela.
+-- Cada valor guarda a sua ORIGEM, para se saber o que está confirmado:
+--   official  → publicado pelo próprio parque (site, regulamento, tabela de preços)
+--   listing   → anúncio de mercado (portal imobiliário)
+--   assessment→ avaliação da equipa (escalas 1–5) fundamentada em fonte indicada
+--   estimate  → estimativa por confirmar junto do parque
 CREATE TABLE park_values (
     park_id      TEXT NOT NULL REFERENCES parks(id) ON DELETE CASCADE,
     criterion_id TEXT NOT NULL REFERENCES criteria(id) ON DELETE RESTRICT,
     value        REAL NOT NULL,
+    source_type  TEXT NOT NULL DEFAULT 'estimate'
+                 CHECK (source_type IN ('official', 'listing', 'assessment', 'estimate')),
+    source_url   TEXT,
+    source_note  TEXT,
+    collected_at TEXT,                              -- data da recolha (AAAA-MM-DD)
     updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    PRIMARY KEY (park_id, criterion_id)
+    PRIMARY KEY (park_id, criterion_id),
+    CHECK (source_type = 'estimate' OR source_url IS NOT NULL)
 ) WITHOUT ROWID;
 CREATE INDEX ix_park_values_criterion ON park_values(criterion_id, value);
 
@@ -540,6 +551,30 @@ SELECT p.id AS park_id, p.name, c.id AS missing_criterion_id, c.name AS missing_
  CROSS JOIN criteria c
   LEFT JOIN park_values v ON v.park_id = p.id AND v.criterion_id = c.id
  WHERE c.is_active = 1 AND v.park_id IS NULL;
+
+-- Qualidade dos dados: quantos valores de cada parque estão confirmados
+CREATE VIEW v_park_data_quality AS
+SELECT p.id AS park_id,
+       p.name,
+       COUNT(v.criterion_id)                                         AS total_values,
+       SUM(v.source_type = 'official')                               AS official,
+       SUM(v.source_type = 'listing')                                AS listing,
+       SUM(v.source_type = 'assessment')                             AS assessment,
+       SUM(v.source_type = 'estimate')                               AS estimate,
+       ROUND(100.0 * SUM(v.source_type <> 'estimate') / COUNT(*), 1) AS pct_sourced
+  FROM parks p
+  JOIN park_values v ON v.park_id = p.id
+ GROUP BY p.id
+ ORDER BY pct_sourced DESC, p.name;
+
+-- Valores por confirmar (lista de perguntas a enviar a cada parque)
+CREATE VIEW v_park_values_to_confirm AS
+SELECT p.name AS park, p.email, p.phone, c.name AS criterion, v.value, c.unit, v.source_note
+  FROM park_values v
+  JOIN parks p    ON p.id = v.park_id
+  JOIN criteria c ON c.id = v.criterion_id
+ WHERE v.source_type = 'estimate'
+ ORDER BY p.name, c.position;
 
 -- Custos operacionais de referência por parque (por m²/mês, mensais fixos e únicos)
 CREATE VIEW v_park_operational_costs AS

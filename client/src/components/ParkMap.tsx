@@ -16,7 +16,7 @@ interface Props {
   onReset: () => void;
 }
 
-const mainland: L.LatLngBoundsExpression = [[36.9, -9.55], [42.2, -6.15]];
+const mainland: L.LatLngTuple[] = [[36.9, -9.55], [42.2, -6.15]];
 const regions: Record<string, L.LatLngBoundsExpression> = {
   Açores: [[36.9, -31.4], [39.8, -24.9]],
   Madeira: [[32.6, -17.3], [33.15, -16.3]],
@@ -36,13 +36,6 @@ export default function ParkMap({ parks, selected, focus, searching, onSelect, o
   const choose = useEffectEvent(onSelect);
   const located = useMemo(() => parks.filter((p): p is Park & { latitude: number; longitude: number } =>
     Number.isFinite(p.latitude) && Number.isFinite(p.longitude)), [parks]);
-
-  useEffect(() => {
-    if (!map) return;
-    const observer = new ResizeObserver(() => map.invalidateSize());
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }, [map]);
 
   useEffect(() => {
     if (!map) return;
@@ -66,16 +59,26 @@ export default function ParkMap({ parks, selected, focus, searching, onSelect, o
     };
   }, [map, located]);
 
+  const bounds = useMemo(() => {
+    const area = L.latLngBounds([]);
+    if (!searching || !located.length) area.extend(L.latLngBounds(mainland));
+    for (const p of located) area.extend([p.latitude, p.longitude]);
+    return area;
+  }, [located, searching]);
+
+  const fit = useEffectEvent(() => {
+    if (!selected) map?.fitBounds(bounds, { padding: [24, 28], maxZoom: 13, animate: false });
+  });
   useEffect(() => {
     if (!map) return;
-    if (!searching) map.fitBounds(mainland, { animate: false });
-  }, [map, searching]);
-
-  useEffect(() => {
-    if (map && searching && located.length) {
-      map.fitBounds(located.map((p) => [p.latitude, p.longitude]), { padding: [32, 32], maxZoom: 13, animate: false });
-    }
-  }, [map, located, searching]);
+    fit();
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      fit();
+    });
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map, bounds]);
 
   useEffect(() => {
     const marker = selected && markers.current.get(selected.id);
@@ -88,11 +91,8 @@ export default function ParkMap({ parks, selected, focus, searching, onSelect, o
   const missing = parks.length - located.length;
   return (
     <aside className="park-map" aria-label="Localização dos parques">
-      <header>
-        <h3>Localização dos parques</h3>
-        <button title="Repor vista inicial" aria-label="Repor vista inicial"
-          onClick={() => { onReset(); map?.fitBounds(mainland); }}>↻</button>
-      </header>
+      <button className="reset-map" title="Repor vista inicial" aria-label="Repor vista inicial"
+        onClick={() => { onReset(); map?.fitBounds(bounds, { padding: [24, 28], maxZoom: 13 }); }}>↻</button>
       <MapContainer ref={setMap} bounds={mainland} minZoom={3} maxZoom={19} zoomSnap={0.25}
         zoomControl={false} attributionControl={true}>
         <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -104,7 +104,7 @@ export default function ParkMap({ parks, selected, focus, searching, onSelect, o
           <button key={name} onClick={() => { onReset(); map?.fitBounds(bounds, { padding: [22, 22] }); }}>{name}</button>
         ))}
       </div>
-      <div className="park-info" aria-live="polite">
+      {(selected || missing > 0) && <div className="park-info" aria-live="polite">
         {selected ? <>
           <div>
             <strong>{selected.name}</strong>
@@ -121,7 +121,7 @@ export default function ParkMap({ parks, selected, focus, searching, onSelect, o
           <span>{parks.some((p) => p.geocoding) ? 'A localizar parques…' : missing ?
             `${missing} sem localização. Verifique a morada ou cidade.` : 'Selecione um marcador ou uma linha da tabela.'}</span>
         </div>}
-      </div>
+      </div>}
     </aside>
   );
 }
