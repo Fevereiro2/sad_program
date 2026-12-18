@@ -1,0 +1,180 @@
+.content:has(.parks-view) { max-width: 1680px; padding-top: clamp(20px, 2vw, 36px); }
+.parks-view { --edge: #ffffff36; --soft: #bcc7df; }
+.parks-view .section-head, .park-counts, .pagination, .park-dialog header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
+}
+.parks-view .section-head { margin-bottom: 22px; }
+.parks-view .eyebrow { margin-bottom: 6px; }
+.parks-view h1 { font-size: clamp(2.2rem, 3.65vw, 3.75rem); margin-bottom: 9px; }
+.parks-view .lead { max-width: none; font-size: 1rem; color: var(--soft); }
+.parks-view button, .manage summary { cursor: pointer; }
+.parks-view button:disabled { cursor: default; }
+.parks-view :where(button:not(.btn, .park-map button), .manage summary) {
+  background: none; border: 0; padding: 0; font: inherit;
+}
+.parks-view :is(.btn, .manage summary), .park-list button:not(.park-name) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.parks-view .btn, .parks-view .manage summary, .parks-view select, .parks-view input[type=search] {
+  border: 1px solid var(--edge); border-radius: 10px; font-size: 14px; padding: 9px 14px;
+  min-height: 42px; color: var(--text); background: #041130; line-height: 1.4;
+}
+.parks-view select { font-family: inherit; max-width: 100%; min-width: 0; cursor: pointer; }
+.parks-view .btn.primary { color: #080f24; background: var(--accent-2); border-color: var(--accent-2); }
+.parks-view .btn.primary:hover:enabled { background: #ffbf54; }
+.parks-view .add-park { color: var(--accent-2); border-color: var(--accent-2); }
+.parks-view :focus-visible { outline: 2px solid #ffc96a; outline-offset: 2px; }
+.parks-view .manage { position: relative; }
+.manage summary::-webkit-details-marker { display: none; }
+.manage > div {
+  position: absolute; z-index: 4; right: 0; top: calc(100% + 6px); background: #091a42;
+  border: 1px solid var(--edge); border-radius: 12px; padding: 6px; box-shadow: 0 12px 28px #0006;
+}
+.parks-view .manage button { display: block; padding: 10px 14px; white-space: nowrap; text-align: left; width: 100%; font-size: 14px; }
+.manage button:hover, .manage summary:hover { background: var(--card); }
+.park-search { flex: 1 1 32%; position: relative; }
+.park-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); }
+.parks-view input[type=search] { padding-left: 42px; }
+.park-search input::placeholder { color: var(--soft); }
+.parks-view .toolbar > select { flex: 0 1 24%; }
+.parks-view .toolbar { margin-bottom: 12px; }
+.park-counts, .parks-view .next { color: var(--soft); font-size: 13px; }
+.park-counts { justify-content: flex-start; margin-bottom: 12px; gap: 6px 14px; }
+.park-counts strong { color: var(--text); }
+.park-counts > span:last-child { margin-left: auto; }
+.parks-view .clear { color: var(--accent-2); text-decoration: underline; font-size: 13px; }
+.parks-view .next { margin-top: 20px; align-items: center; flex-wrap: wrap; }
+.parks-view .next .btn { padding: 12px 20px; font-size: 15px; }
+.parks-view .next .btn:disabled { opacity: .7; }
+
+.park-browser {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 16px;
+  grid-template-rows: clamp(27rem, 61dvh, 42rem);
+}
+.park-browser.collapsed { grid-template-columns: minmax(0, 1fr); }
+.park-list {
+  container-type: inline-size; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;
+}
+.park-list .table-wrap { position: relative; overflow: auto; border: 0; border-radius: 0; scrollbar-color: #435274 transparent; scrollbar-width: thin; }
+.park-list table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.park-list :is(td, th) { padding: 8px 6px; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.park-list th { position: sticky; top: 0; z-index: 1; background: #0a2043; color: var(--text); vertical-align: middle; height: 3rem; }
+.park-list th button { min-height: 28px; max-width: 100%; }
+.park-list button svg { flex-shrink: 0; }
+.park-list th button:hover, .park-list th[aria-sort]:not([aria-sort=none]) { color: var(--accent-2); }
+.park-list .name { text-align: left; padding-left: 16px; }
+.park-list .wifi { width: 13%; }
+.park-list .salas { width: 17%; }
+.park-list .estacionamento { width: 18%; }
+.park-list .preco { width: 13%; }
+.park-list .more { width: 9rem; }
+.park-list .more select { max-width: calc(100% - 18px); font-size: 12px; padding: 2px; background: transparent; border: 0; min-height: 30px; }
+.park-list .more select option { background: var(--bg-2); }
+.park-list .more button { vertical-align: middle; }
+.park-list td.more button { color: var(--accent-2); font-size: 13px; font-weight: 700; min-height: 34px; }
+.park-list td.more button:hover { text-decoration: underline; }
+.park-list .table-wrap { scroll-padding-top: 4rem; }
+.park-list tr[aria-selected] { cursor: pointer; }
+.park-list tr.focused td { background: #83b9ff20; }
+.park-list tr[aria-selected=true] td { background: #f2a93b26; }
+.park-list tr[aria-selected=true] td:first-child { box-shadow: inset 3px 0 var(--accent-2); }
+.park-list .park-name[aria-pressed=true] { color: var(--accent-2); }
+.park-list .name .park-name { text-align: left; font-weight: 750; overflow-wrap: anywhere; }
+.park-list .sub { color: var(--soft); line-height: 1.4; }
+.park-list .empty { color: var(--soft); text-align: center; padding: 1rem; }
+.compact-values { display: none; font-size: 12px; margin-top: 3px; }
+.pagination { border-top: 1px solid var(--edge); padding: 10px 14px; font-size: 13px; }
+.pagination > span { margin-right: auto; }
+.pagination nav { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.park-list .pagination button, .pagination select {
+  border: 1px solid var(--edge); border-radius: 7px; min-width: 32px; min-height: 32px; font-size: 13px; padding: 4px 7px;
+}
+.pagination button:disabled { opacity: .45; }
+.pagination button:hover:enabled { border-color: var(--accent-2); }
+.pagination button[aria-current=page] { background: var(--accent-2); color: var(--bg); font-weight: 700; }
+
+.park-dialog {
+  color: var(--text); background: #061638; width: min(94vw, 34rem); border: 1px solid var(--edge);
+  padding: 0; border-radius: var(--radius); max-height: 92dvh; overflow-wrap: anywhere;
+}
+.park-dialog::backdrop { background: #000820b8; }
+body:has(.park-dialog[open]) { overflow: hidden; }
+.park-dialog > div { padding: clamp(16px, 3vw, 28px); }
+.park-dialog header { flex-wrap: nowrap; margin-bottom: 18px; }
+.park-dialog header button { display: grid; place-items: center; min-width: 32px; min-height: 32px; }
+.park-dialog h2 { margin: 0; font-size: 22px; }
+.park-dialog.side-panel { margin: 0 0 0 auto; max-height: none; height: 100dvh; border-radius: 0; width: min(95vw, 29rem); }
+.park-dialog.park-editor { width: min(94vw, 45rem); }
+.park-dialog :is(input, label) { min-width: 0; }
+.park-dialog input:not([type=range]) { color: white; }
+.range-row { display: grid; grid-template-columns: 2fr 1fr 1fr; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 13px; }
+.range-row input[type=number] { padding: 7px 8px; }
+.park-details { font-size: 14px; text-align: left; white-space: normal; }
+.park-details p, .park-details small, .range-row small { color: var(--soft); }
+.range-row small { white-space: nowrap; }
+.range-row input::placeholder { color: #a6b0c9; }
+.park-details dl > div { display: flex; gap: 8px; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.park-details dd { margin: 0; font-weight: 700; text-align: right; }
+.park-details .danger { color: #ffaca8; }
+.park-details .modal-actions { flex-wrap: wrap; }
+@container (max-width: 56rem) {
+  .park-list .col-icon { display: none; }
+  .park-list button:not(.park-name) { gap: 3px; }
+  .park-list .data { font-size: 13px; }
+  .park-list .more { width: 8rem; }
+}
+@container (min-width: 56rem) and (max-width: 63rem) {
+  .park-list th button:not(.park-name) { gap: 3px; }
+  .park-list .estacionamento { width: 19%; }
+}
+@container (max-width: 49rem) {
+  .park-list .estacionamento { display: none; }
+  .park-list .salas { width: 16%; }
+  .park-list .wifi, .park-list .preco { width: 15%; }
+}
+@container (max-width: 39rem) {
+  .park-list .salas { display: none; }
+  .park-list .wifi, .park-list .preco { width: 19%; }
+  .pagination { gap: 8px; }
+  .pagination nav { margin-left: auto; }
+}
+@container (max-width: 31rem) {
+  .compact-values { display: block; }
+  .park-list .wifi, .park-list .preco { display: none; }
+  .park-list .more { width: 7.7rem; }
+  .park-list td.more button { font-size: 12px; }
+  .park-list td:has(.park-details) { padding: 0 16px 16px; }
+  .pagination nav { width: 100%; justify-content: center; }
+  .pagination { padding: 8px; }
+  .park-list .pagination button { min-width: 28px; }
+}
+@media (max-width: 960px) {
+  .park-search { flex-basis: 100%; }
+  .parks-view .toolbar > select { flex: 1 1 30%; }
+  .park-browser { grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); }
+}
+@media (max-width: 760px) {
+  .park-browser { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .park-map { height: clamp(18rem, 42dvh, 26rem); }
+  .park-list { max-height: 75dvh; }
+  .parks-view .toolbar { gap: 8px; }
+  .parks-view .toolbar > select { flex-basis: 55%; }
+  .park-counts > span:last-child { margin-left: 0; }
+  .parks-view .btn, .parks-view .manage summary { padding-inline: 10px; font-size: 13px; }
+  .parks-view .next { justify-content: center; }
+  .parks-view .next button { width: 100%; }
+  .parks-view .toolbar-actions { gap: 6px; }
+  .park-details .modal-actions { justify-content: space-between; }
+}
+@media (max-width: 700px) {
+  .compact-values { display: block; }
+  .park-list .park-details { padding: 0 4px; }
+  .park-list .more button[aria-expanded=true] svg { transform: rotate(90deg); }
+}
+@media (max-width: 380px) {
+  .parks-view .manage > div { right: 0; max-width: 80vw; }
+  .park-list .more { width: 6.6rem; }
+  .park-list td.more button { gap: 0; }
+  .park-list .pagination nav { gap: 3px; }
+}
