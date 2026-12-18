@@ -33,13 +33,16 @@ export class ValidationError extends Error {}
 export function sanitizePark(input: unknown, id?: string): Park {
   if (!input || typeof input !== 'object') throw new ValidationError('Parque inválido.');
   const raw = input as Record<string, unknown>;
-  const name = String(raw.name ?? '').trim();
+  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) throw new ValidationError('O nome do parque é obrigatório.');
   const rawValues = (raw.values ?? {}) as Record<string, unknown>;
   const values = {} as ParkValues;
   for (const c of CRITERIA) {
-    const v = Number(rawValues[c.id]);
-    if (!Number.isFinite(v)) throw new ValidationError(`Valor em falta ou inválido para "${c.name}".`);
+    const value = rawValues[c.id];
+    const v = typeof value === 'string' && value.trim() ? Number(value) : value;
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      throw new ValidationError(`Valor em falta ou inválido para "${c.name}".`);
+    }
     if (c.min !== undefined && v < c.min) throw new ValidationError(`"${c.name}" tem de ser ≥ ${c.min}.`);
     if (c.max !== undefined && v > c.max) throw new ValidationError(`"${c.name}" tem de ser ≤ ${c.max}.`);
     values[c.id] = v;
